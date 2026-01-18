@@ -1,0 +1,33 @@
+# 敏感文件 - 绝对不要上传！
+.env
+*.env
+
+# 数据库文件
+*.db
+*.db-shm
+*.db-wal
+
+# 可能包含敏感信息的文件
+addresses.txt
+
+# Windows Zone.Identifier 文件
+*:Zone.Identifier
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 日志
+*.log

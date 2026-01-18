@@ -1,0 +1,14 @@
+name: crypto_alpha
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.10
+  - streamlit
+  - pandas
+  - requests
+  - web3
+  - python-dotenv
+  - websockets
+  - watchdog
+  - aiohttp  # <--- 新增：用于异步 HTTP 请求

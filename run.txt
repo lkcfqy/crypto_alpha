@@ -1,0 +1,4 @@
+python check_balance.py
+python send_test_alert.py
+python monitor_async.py
+streamlit run dashboard.py
