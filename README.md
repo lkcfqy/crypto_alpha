@@ -1,153 +1,131 @@
 # ⚡️ Crypto Alpha Monitor (Smart Money Sniffer) 🐕💎
 
-**Crypto Alpha Monitor** is a full-stack on-chain monitoring system based on Python, specially designed for discovering "Smart Money" and "Alpha Gems" on the Ethereum blockchain! 🌐💎
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/release/python-3100/)
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://streamlit.io/)
+[![Web3.py](https://img.shields.io/badge/web3.py-6.0+-orange.svg)](https://web3py.readthedocs.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-It utilizes Alchemy WebSockets to monitor block transactions in real-time, automatically tracks the buying and selling behaviors of high-win-rate addresses, calculates Alpha scores via algorithms, and provides a real-time Streamlit dashboard alongside Telegram alert push notifications! 📈🤖
+> "Real-time on-chain intelligence for the next generation of Alpha hunters." 🕵️‍♂️📈
 
-## 🚀 Core Features ✨
+**Crypto Alpha Monitor** 是一款基于 Python 开发的全栈链上监控系统，专为捕捉以太坊（Ethereum）上的“聪明钱”与“金狗”而生。它能够毫秒级响应全网交易，通过内置的 Alpha 评分算法识别高价值信号。
 
-* **🕵️ Real-time On-Chain Monitoring**: Listens to the entire Ethereum network's transactions with millisecond precision using `asyncio` + `websockets`! ⏱️
-* **🧠 Auto Smart Money Discovery**: Automatically tracks and records addresses with a yield exceeding **50%**, marking them as "Smart Money" and adding them to a persistent monitoring list. 🏆
-* **📊 Visual Dashboard**: A modern UI based on **Streamlit**, supporting real-time refresh, K-line chart jumps, and highlighting high-score transactions! 🌈
-* **📱 Instant Alerts**: Integrated with a Telegram Bot, pushing notifications in seconds when high-score transactions or new hunters are discovered! 🔔
-* **⚡ High-Performance Architecture**: Supports multi-channel DEX routing parsing (Uniswap V2/V3, SushiSwap, 1inch, BananaGun Bot, Maestro Bot, etc.). 🛣️
-* **💾 Data Persistence**: Uses SQLite (`WAL` mode) to store transaction history and pending detection tasks, supporting breakpoint recovery. 🗄️
+---
 
-## 🛠 Tech Stack 💻
+## 🏗 系统架构 (Architecture)
 
-* **Language**: Python 3.10 🐍
-* **Web Framework**: Streamlit 👑
-* **Blockchain Interaction**: Web3.py, Alchemy API 🔗
-* **Asynchronous Processing**: Asyncio, Aiohttp, Websockets 🚄
-* **Database**: SQLite3 🗃️
-* **Environment Management**: Conda 🌿
+下面的流程图展示了系统从链上数据捕获到前端可视化的完整生命周期：
 
-## 📂 Project Structure 🗺️
-
-```text
-crypto_alpha/
-├── dashboard.py           # Streamlit frontend dashboard main program 🖥️
-├── monitor_async.py       # Backend core monitoring logic (Async + WebSocket) ⚙️
-├── add_test_data.py       # Database initialization & test data injection script 💉
-├── check_balance.py       # Environment check script (Tests Alchemy connection) 🔍
-├── send_test_alert.py     # Alert testing script (Tests Telegram config) 📩
-├── environment.yml        # Conda environment dependencies 📦
-├── .gitignore             # Git ignore configuration 🙈
-├── run.txt                # Common run commands memo 📝
-└── addresses.txt          # (Auto-generated) Smart Money address monitoring list 📜
-
+```mermaid
+graph TD
+    A["📡 Alchemy WebSocket"] -->|New Block| B["⚙️ Block Handler"]
+    B -->|Filter DEX Transactions| C["🔍 DEX Decoder"]
+    C -->|Extract Swaps| D["🧠 Alpha Scorer"]
+    D -->|Persistent Task| E["💾 DBManager (Async Queue)"]
+    E -->|Write| F[("🗄️ alpha_trades.db (WAL Mode)")]
+    D -->|Instant Alert| G["🔔 Telegram Bot"]
+    F -->|Query| H["📊 Streamlit Dashboard"]
+    
+    subgraph "Hunter Discovery Loop"
+        I["⏳ Delayed Check (1h)"] -->|Price Probe| J["📈 DexScreener API"]
+        J -->|"> 50% Profit"| K["🏆 Smart Money List"]
+        K -->|Auto Update| E
+    end
+    
+    style A fill:#f9f,stroke:#333,stroke-width:2px
+    style G fill:#0088cc,stroke:#fff,stroke-width:2px,color:#fff
+    style H fill:#ff4b4b,stroke:#fff,stroke-width:2px,color:#fff
 ```
 
-**
+---
 
-## ⚙️ Installation & Configuration 🔧
+## 🌟 核心特性 (Key Features)
 
-### 1. Clone Project & Configure Environment 🌱
+*   **🕵️ 实时全网扫描**：利用 `asyncio` 与 `websockets` 直连 Alchemy 节点，实现对以太坊全网交易的高并发监听。
+*   **🧠 自动化猎手发现**：系统会自动追踪新买入地址。若代币在 1 小时内涨幅超过 **50%**，该地址将自动升级为“聪明钱”并推送到监控名单。
+*   **📊 科技感看板**：基于 **Streamlit** 打造的现代化 UI，支持实时数据流刷新、高分交易高亮显示以及金狗项目（市值 < $5M）自动标记。
+*   **📱 极速告警推送**：集成 Telegram Bot，当捕获到猎手行动或发现高分 Alpha 信号时，数秒内即可送达您的手机。
+*   **⚡ 路由深度解析**：支持 Uniswap (V2/V3/Universal), SushiSwap, 1inch 以及多种 Bot 路由（BananaGun, Maestro 等）。
 
-Make sure you have [Anaconda](https://www.anaconda.com/) or Miniconda installed.
+---
 
+## 🔬 深度技术解析 (Deep Dive)
+
+### 1. 异步核心引擎 (Async Engine)
+系统采用生产者-消费者模型，`fetch_and_process_block` 函数在检测到新区块后，会并发调度多个 `process_transaction` 协程，确保即使在网络繁忙、单区块交易量巨大的情况下，也不会产生积压。
+
+### 2. 复原性持久化方案 (Resilient Persistence)
+使用 `DBManager` 类封装了 SQLite 的所有写操作。通过**独立线程处理队列**（Serial Execution Queue）并开启 **WAL (Write-Ahead Logging) 模式**，彻底解决了 SQLite 在高并发读写环境下的数据库锁定问题。
+
+### 3. Alpha 评分系统
+系统根据以下维度对交易进行动态评分：
+*   **交易金额 (40%)**：判断资金实力。
+*   **进场时机 (30%)**：判断是否处于项目极早期。
+*   **历史信誉 (30%)**：是否来自已验证的“聪明钱”名单。
+
+### 4. 断点恢复机制
+系统在启动时会通过 `restore_pending_tasks` 自动从数据库中恢复未完成的利润检查任务。即使程序意外宕机，也不会错过对历史“潜在大牛”的验证。
+
+---
+
+## 🛠 快速上手 (Quickstart)
+
+### 1. 环境准备
 ```bash
-# Enter the project directory
+# 克隆并进入项目
 cd crypto_alpha
 
-# Create Conda environment
+# 创建并激活 Conda 环境
 conda env create -f environment.yml
-
-# Activate the environment
 conda activate crypto_alpha
-
 ```
 
-**
-
-### 2. Configure Environment Variables (.env) 🔐
-
-Create a `.env` file in the root directory and fill in the following configurations:
-
+### 2. 配置密钥 (.env)
+在根目录创建 `.env` 文件，填入您的 API 信息：
 ```ini
-# Alchemy Node Config (Paid or private nodes recommended for speed)
-ALCHEMY_HTTP_URL="[https://eth-mainnet.g.alchemy.com/v2/YOUR_API_KEY](https://eth-mainnet.g.alchemy.com/v2/YOUR_API_KEY)"
-ALCHEMY_WSS_URL="wss://[eth-mainnet.g.alchemy.com/v2/YOUR_API_KEY](https://eth-mainnet.g.alchemy.com/v2/YOUR_API_KEY)"
-
-# Telegram Alert Config
-TELEGRAM_BOT_TOKEN="YOUR_TG_BOT_TOKEN"
+ALCHEMY_HTTP_URL="https://eth-mainnet.g.alchemy.com/v2/YOUR_KEY"
+ALCHEMY_WSS_URL="wss://eth-mainnet.g.alchemy.com/v2/YOUR_KEY"
+TELEGRAM_BOT_TOKEN="YOUR_BOT_TOKEN"
 TELEGRAM_CHAT_ID="YOUR_CHAT_ID"
-
 ```
 
-**
+### 3. 运行系统
+建议使用三个独立的终端窗口分别运行：
 
-> **💡 Pro Tips**:
-> * **Alchemy URL**: Register at [Alchemy](https://www.alchemy.com/) to get it.
-> * **Telegram**: Search for `@BotFather` on TG to create a bot and get the Token; search for `userinfobot` to get your Chat ID.
-> 
-> 
+> [!TIP]
+> **步骤 A：自检**
+> ```bash
+> python check_balance.py    # 检查节点连接
+> python send_test_alert.py  # 检查机器人告警
+> ```
 
-## 🏃‍♂️ Quick Start 🏁
+> [!IMPORTANT]
+> **步骤 B：启动监控引擎**
+> ```bash
+> python monitor_async.py
+> ```
 
-### Step 1: Environment Self-Check ✅
+> [!NOTE]
+> **步骤 C：启动可视化面板**
+> ```bash
+> streamlit run dashboard.py
+> ```
 
-Run the following scripts to ensure API connections are normal:
+---
 
-```bash
-# Check Ethereum node connection
-python check_balance.py
+## 📂 项目结构 (Structure)
 
-# Send a test message to your Telegram
-python send_test_alert.py
+*   `monitor_async.py` - **核心引擎**：负责数据流捕获、逻辑得分与任务调度。
+*   `dashboard.py` - **仪表盘**：Streamlit 驱动的前端交互界面。
+*   `alpha_trades.db` - **存储中心**：记录历史交易、猎手名单及待处理任务。
+*   `add_test_data.py` - **调试工具**：一键注入测试数据用于 UI 验证。
 
-```
+---
 
-**
+## ⚠️ 免责声明 (Disclaimer)
 
-### Step 2: Initialize Database 🗄️
-
-Run this before the first execution, or when you need to reset the data. **Note: This will clear existing historical data!** ⚠️
-
-```bash
-python add_test_data.py
-
-```
-
-**
-
-### Step 3: Start Backend Monitoring 👁️
-
-This is the core of the system, responsible for listening to on-chain data. It's recommended to run this in a separate terminal window.
-
-```bash
-python monitor_async.py
-
-```
-
-*If you see "🟢 WebSocket connected, scanning entire network...", it means it started successfully!* 🎉
-
-### Step 4: Start Frontend Dashboard 🚀
-
-Open a new terminal window and launch the visual interface:
-
-```bash
-streamlit run dashboard.py
-
-```
-
-Your browser will automatically open `http://localhost:8501`. 🌐
-
-## 💡 Usage Guide 📖
-
-1. **Monitoring Logic**: The backend script automatically scans transactions on major DEXs. If it finds someone making high profits from trades (default threshold is 50%), that address will be automatically recorded into `addresses.txt` and the database, becoming a key monitoring target! 🎯
-2. **Dashboard Interaction**:
-* Click the **📈** icon in the table to jump to DexScreener and view the K-line charts. 📊
-* **High-score trades** are highlighted with an orange-red background. 🔥
-* **Potential Ethereum Gems** (Market Cap < $5M) are displayed with a mint green background. 💎
-* The sidebar allows you to control the refresh frequency. 🎛️
-
-
-
-## ⚠️ Disclaimer 🛑
-
-This project is for learning and research purposes only and does not constitute any investment advice. The cryptocurrency market is highly risky, please bear the related risks yourself. 📉💸
+本项目仅供学习与研究使用，不构成任何投资建议。加密货币市场具有极高风险，请务必审慎操作。📉💸
 
 ---
 
 **Happy Hunting! ⚡️💰**
+Created by **Antigravity** 🛸
