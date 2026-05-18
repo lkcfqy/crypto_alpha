@@ -1,131 +1,79 @@
-# ⚡️ Crypto Alpha Monitor (Smart Money Sniffer) 🐕💎
+# crypto_alpha
 
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/release/python-3100/)
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://streamlit.io/)
-[![Web3.py](https://img.shields.io/badge/web3.py-6.0+-orange.svg)](https://web3py.readthedocs.io/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+链上聪明钱与新币交易监控原型。项目通过 Alchemy WebSocket 监听新区块，筛选 DEX Router 交易，解析地址资金流，写入 SQLite，并通过 Streamlit Dashboard 和 Telegram 消息展示交易线索。
 
-> "Real-time on-chain intelligence for the next generation of Alpha hunters." 🕵️‍♂️📈
+## 当前状态
 
-**Crypto Alpha Monitor** 是一款基于 Python 开发的全栈链上监控系统，专为捕捉以太坊（Ethereum）上的“聪明钱”与“金狗”而生。它能够毫秒级响应全网交易，通过内置的 Alpha 评分算法识别高价值信号。
+当前主流程在 `monitor_async.py` 中：监听区块、识别 Uniswap/Sushi/1inch/BananaGun/Maestro 等 Router、解析 ERC20 资产流、调用 DexScreener 获取代币市场数据，并对新地址的买入表现做延迟追踪。若某地址买入后 1 小时涨幅超过 50%，会被写入 `addresses.txt` 作为后续监控对象。
 
----
+这不是投资系统，也不构成交易建议。代码中的打分、阈值、价格和“聪明钱”判断都是实验性规则。
 
-## 🏗 系统架构 (Architecture)
+## 主要文件
 
-下面的流程图展示了系统从链上数据捕获到前端可视化的完整生命周期：
+- `monitor_async.py`：异步链上监控主程序。
+- `dashboard.py`：Streamlit 实时看板，读取 `alpha_trades.db`。
+- `add_test_data.py`：初始化数据库表并注入两条模拟数据。
+- `check_balance.py`：检查地址/钱包余额的辅助脚本。
+- `send_test_alert.py`：Telegram 推送测试。
+- `environment.yml`：Conda 环境。
+- `run.txt`：历史运行命令记录。
 
-```mermaid
-graph TD
-    A["📡 Alchemy WebSocket"] -->|New Block| B["⚙️ Block Handler"]
-    B -->|Filter DEX Transactions| C["🔍 DEX Decoder"]
-    C -->|Extract Swaps| D["🧠 Alpha Scorer"]
-    D -->|Persistent Task| E["💾 DBManager (Async Queue)"]
-    E -->|Write| F[("🗄️ alpha_trades.db (WAL Mode)")]
-    D -->|Instant Alert| G["🔔 Telegram Bot"]
-    F -->|Query| H["📊 Streamlit Dashboard"]
-    
-    subgraph "Hunter Discovery Loop"
-        I["⏳ Delayed Check (1h)"] -->|Price Probe| J["📈 DexScreener API"]
-        J -->|"> 50% Profit"| K["🏆 Smart Money List"]
-        K -->|Auto Update| E
-    end
-    
-    style A fill:#f9f,stroke:#333,stroke-width:2px
-    style G fill:#0088cc,stroke:#fff,stroke-width:2px,color:#fff
-    style H fill:#ff4b4b,stroke:#fff,stroke-width:2px,color:#fff
-```
+## 环境准备
 
----
-
-## 🌟 核心特性 (Key Features)
-
-*   **🕵️ 实时全网扫描**：利用 `asyncio` 与 `websockets` 直连 Alchemy 节点，实现对以太坊全网交易的高并发监听。
-*   **🧠 自动化猎手发现**：系统会自动追踪新买入地址。若代币在 1 小时内涨幅超过 **50%**，该地址将自动升级为“聪明钱”并推送到监控名单。
-*   **📊 科技感看板**：基于 **Streamlit** 打造的现代化 UI，支持实时数据流刷新、高分交易高亮显示以及金狗项目（市值 < $5M）自动标记。
-*   **📱 极速告警推送**：集成 Telegram Bot，当捕获到猎手行动或发现高分 Alpha 信号时，数秒内即可送达您的手机。
-*   **⚡ 路由深度解析**：支持 Uniswap (V2/V3/Universal), SushiSwap, 1inch 以及多种 Bot 路由（BananaGun, Maestro 等）。
-
----
-
-## 🔬 深度技术解析 (Deep Dive)
-
-### 1. 异步核心引擎 (Async Engine)
-系统采用生产者-消费者模型，`fetch_and_process_block` 函数在检测到新区块后，会并发调度多个 `process_transaction` 协程，确保即使在网络繁忙、单区块交易量巨大的情况下，也不会产生积压。
-
-### 2. 复原性持久化方案 (Resilient Persistence)
-使用 `DBManager` 类封装了 SQLite 的所有写操作。通过**独立线程处理队列**（Serial Execution Queue）并开启 **WAL (Write-Ahead Logging) 模式**，彻底解决了 SQLite 在高并发读写环境下的数据库锁定问题。
-
-### 3. Alpha 评分系统
-系统根据以下维度对交易进行动态评分：
-*   **交易金额 (40%)**：判断资金实力。
-*   **进场时机 (30%)**：判断是否处于项目极早期。
-*   **历史信誉 (30%)**：是否来自已验证的“聪明钱”名单。
-
-### 4. 断点恢复机制
-系统在启动时会通过 `restore_pending_tasks` 自动从数据库中恢复未完成的利润检查任务。即使程序意外宕机，也不会错过对历史“潜在大牛”的验证。
-
----
-
-## 🛠 快速上手 (Quickstart)
-
-### 1. 环境准备
 ```bash
-# 克隆并进入项目
-cd crypto_alpha
-
-# 创建并激活 Conda 环境
 conda env create -f environment.yml
 conda activate crypto_alpha
 ```
 
-### 2. 配置密钥 (.env)
-在根目录创建 `.env` 文件，填入您的 API 信息：
+在仓库根目录创建 `.env`：
+
 ```ini
-ALCHEMY_HTTP_URL="https://eth-mainnet.g.alchemy.com/v2/YOUR_KEY"
-ALCHEMY_WSS_URL="wss://eth-mainnet.g.alchemy.com/v2/YOUR_KEY"
-TELEGRAM_BOT_TOKEN="YOUR_BOT_TOKEN"
-TELEGRAM_CHAT_ID="YOUR_CHAT_ID"
+ALCHEMY_HTTP_URL=https://eth-mainnet.g.alchemy.com/v2/YOUR_KEY
+ALCHEMY_WSS_URL=wss://eth-mainnet.g.alchemy.com/v2/YOUR_KEY
+TELEGRAM_BOT_TOKEN=YOUR_TELEGRAM_BOT_TOKEN
+TELEGRAM_CHAT_ID=YOUR_TELEGRAM_CHAT_ID
 ```
 
-### 3. 运行系统
-建议使用三个独立的终端窗口分别运行：
+Telegram 配置为空时，监控仍可运行，但不会发送告警。
 
-> [!TIP]
-> **步骤 A：自检**
-> ```bash
-> python check_balance.py    # 检查节点连接
-> python send_test_alert.py  # 检查机器人告警
-> ```
+## 启动流程
 
-> [!IMPORTANT]
-> **步骤 B：启动监控引擎**
-> ```bash
-> python monitor_async.py
-> ```
+先初始化本地数据库结构：
 
-> [!NOTE]
-> **步骤 C：启动可视化面板**
-> ```bash
-> streamlit run dashboard.py
-> ```
+```bash
+python add_test_data.py
+```
 
----
+注意：`add_test_data.py` 会删除已有 `alpha_trades.db` 并注入模拟数据。已有真实数据时不要再次运行它。
 
-## 📂 项目结构 (Structure)
+启动监控：
 
-*   `monitor_async.py` - **核心引擎**：负责数据流捕获、逻辑得分与任务调度。
-*   `dashboard.py` - **仪表盘**：Streamlit 驱动的前端交互界面。
-*   `alpha_trades.db` - **存储中心**：记录历史交易、猎手名单及待处理任务。
-*   `add_test_data.py` - **调试工具**：一键注入测试数据用于 UI 验证。
+```bash
+python monitor_async.py
+```
 
----
+启动看板：
 
-## ⚠️ 免责声明 (Disclaimer)
+```bash
+streamlit run dashboard.py
+```
 
-本项目仅供学习与研究使用，不构成任何投资建议。加密货币市场具有极高风险，请务必审慎操作。📉💸
+## 数据库说明
 
----
+当前使用 `alpha_trades.db`：
 
-**Happy Hunting! ⚡️💰**
-Created by **Antigravity** 🛸
+- `trades`：监控到的交易、资产流、市场数据和 alpha 分数。
+- `pending_checks`：延迟价格检查任务，用于判断新地址是否进入监控名单。
+
+`DBManager` 使用后台线程串行写入，并开启 SQLite WAL，主要是为了减少异步监控中的数据库锁冲突。
+
+## 风险提示
+
+- DexScreener 价格、Alchemy RPC 和链上解析都可能失败或延迟。
+- `WETH_USD_PRICE` 和部分估值逻辑仍是简化占位。
+- 自动加入 `addresses.txt` 的规则很粗糙，需要人工复核。
+- 本项目仅用于技术研究和数据观察，不提供任何投资建议。
+
+## 许可证
+
+当前仓库未包含独立 `LICENSE` 文件。如需公开复用或分发，请先补充明确的开源许可证。
